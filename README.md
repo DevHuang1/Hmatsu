@@ -1,22 +1,23 @@
-# Athan
+# Hmatsu (မှတ်စု)
 
-*Athan (အသံ) — "voice."*
+*Hmatsu (မှတ်စု) — “notes.”* A project by **Team Pattinson**.
 
-Capture a teacher's talk during a class period, transcribe it locally with the
-**Raj-1.7B** Burmese speech-to-text model, send the transcript to a small
-server on Railway, turn it into structured notes, save them to Notion, and
-deliver the summary to the classroom Telegram group — automatically.
+Capture a teacher's talk during a class period, transcribe it with the
+**Raj-1.7B** Burmese speech-to-text model (locally on Apple Silicon or on our
+own Railway server), turn it into structured notes and a study pack, and
+deliver the summary to the classroom Telegram group (Notion optional) —
+automatically.
 
 ```
 ┌──────────────────────────────┐   transcript    ┌─────────────────────────────┐
-│  Your Mac (Apple Silicon)    │ ──────────────▶ │  Railway server (server/)   │
-│                              │   POST JSON     │                             │
-│  app/main.py record          │                 │  stores session (SQLite)    │
-│    mic → WAV chunks          │                 │  structures notes (LLM)     │
-│    Raj MLX transcribe        │                 │  creates Notion page        │
-│  app/live_test (browser app) │                 │  posts Telegram message     │
-└──────────────────────────────┘                 └─────────────────────────────┘
-        MLX runs only on Apple Silicon              stdlib-only Python service
+│  Classroom device (mic)      │ ──────────────▶ │  Hmatsu server on Railway   │
+│  browser app or CLI recorder │   POST JSON     │                             │
+│  local MLX on Apple Silicon  │                 │  stores session (Postgres)  │
+│  or cloud ASR over HTTPS     │                 │  structures notes (LLM)     │
+│  on-device 6 s chunk queue   │                 │  study pack and lecture chat│
+└──────────────────────────────┘                 │  Telegram (Notion optional) │
+  local mode: audio stays on the Mac             └─────────────────────────────┘
+                                                    stdlib Python + Postgres
 ```
 
 > Why transcription stays on the Mac: Raj's MLX runtime needs Apple Silicon.
@@ -25,11 +26,16 @@ deliver the summary to the classroom Telegram group — automatically.
 > **Windows / Linux / phones:** use the hosted cloud mode instead — any modern
 > browser records audio and the Railway server transcribes it. No Mac or local
 > Python install is needed.
+>
+> **Naming:** Hmatsu (မှတ်စု) is by **Team Pattinson**. Some existing file
+> names, environment variables and Railway service names keep the original
+> `athan` prefix (`Athan.command`, `ATHAN_API_TOKEN`, `athan-server`,
+> `athan-asr`) so current deployments keep working.
 
 ## Folder layout
 
 ```
-Athan/
+Athan/                      # repository folder (legacy name kept)
 ├── model/Raj-1.7B/          # Raj weights (MLX + GGUF, ~4.4 GB) — Apache-2.0
 ├── app/
 │   ├── main.py              # CLI: record / transcribe / upload
@@ -70,7 +76,7 @@ operator's device — any modern browser on **Windows, macOS, Linux, iPhone or
 Android** works (no Mac or local Python install needed in cloud mode):
 
 ```
-Browser on Windows/Mac/phone (mic) ──WAV──▶ Railway: Athan server (this repo's server/)
+Browser on Windows/Mac/phone (mic) ──WAV──▶ Railway: Hmatsu server (this repo's server/)
                             ├── /transcribe → ASR service (llama.cpp + Raj GGUF, private network)
                             ├── Postgres: stores transcript + cleaned text + notes (AI context)
                             ├── OpenRouter: clean-up + structured notes
@@ -129,7 +135,7 @@ Then **double-click `Athan.command`** in Finder (it starts the local server and
 opens `http://127.0.0.1:8765/` in your browser). In the page:
 
 1. Fill **Class settings** once: Subject, Title, and (to use the full
-   pipeline) your **Athan server URL** + **API token**. They are remembered
+   pipeline) your **Hmatsu server URL** + **API token**. They are remembered
    in the browser on this Mac.
 2. Press **Start** before class and **Stop** after.
 3. Everything else is automatic: the Mac transcribes locally, then the
@@ -169,7 +175,7 @@ clips) and appends labelled runs to one Markdown table:
 # the Railway llama.cpp ASR
 python -m eval.benchmark_asr --manifest eval.jsonl --backend http \
   --asr-url http://127.0.0.1:8080 --label Raj-1.7B-GGUF --out results.md
-# FLEURS Burmese (needs the optional datasets/huggingface_hub packages)
+# Optional FLEURS-Burmese loader (not yet run; install datasets + huggingface_hub)
 python -m eval.benchmark_asr --fleurs my_mm --limit 50 --out results.md
 ```
 
@@ -259,10 +265,10 @@ errors — misheard words, split Burmese syllables — while preserving
 structuring — the notes **adapt to the subject** (the AI picks section
 headings such as Formulas/Code/Timeline/Grammar patterns that fit the lesson),
 items keep their `[MM:SS]` source markers (a Timestamps section is added to
-the Markdown and Notion page) and a ready-to-share **Markdown**
+the Markdown and optional Notion page) and a ready-to-share **Markdown**
 version is attached to every result (the UI can download `.md` or print to
 PDF) (long transcripts are chunked and consolidated; extractive fallback if
-no LLM key) → Notion page (blocks past the 100-child create limit are
+no LLM key) → optional Notion page (blocks past the 100-child create limit are
 appended in batches) → Telegram message → optional agent webhook. Every external step is skipped
 gracefully when its env vars are unset, and per-step status is recorded on
 the session. Re-uploads of the same session are deduplicated (no duplicate
@@ -330,7 +336,7 @@ Setup from scratch:
 | `AGENT_WEBHOOK_URL` | optional | POST the processed session to your own AI agent |
 | `AGENT_OWNS_DELIVERY=1` | optional | let that agent own Notion + Telegram (built-ins skipped, no duplicates) |
 
-### Notion setup
+### Notion setup (optional — not part of the current pilot)
 
 1. Create an integration at notion.so/my-integrations → copy its secret (`NOTION_TOKEN`).
 2. Share the parent page with that integration (page `…` → Connections → your integration).
@@ -358,7 +364,7 @@ Setup from scratch:
    On Railway the webhook registers itself from `RAILWAY_PUBLIC_DOMAIN`; locally
    run the server with `TELEGRAM_POLLING=1` instead (no public URL needed).
 
-### Notion via MCP
+### Notion via MCP (optional)
 
 Two MCP options, both producing the same structured page:
 

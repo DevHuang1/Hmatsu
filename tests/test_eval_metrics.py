@@ -133,6 +133,9 @@ class ManifestTests(unittest.TestCase):
     def test_jsonl_relative_paths_and_duration(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
+            # Use a real absolute path on this OS (a POSIX "/abs/..." path is
+            # not absolute on Windows, where it lacks a drive letter).
+            abs_audio = tmp / "elsewhere" / "b.wav"
             manifest = tmp / "eval.jsonl"
             manifest.write_text(
                 json.dumps(
@@ -140,7 +143,7 @@ class ManifestTests(unittest.TestCase):
                     ensure_ascii=False,
                 )
                 + "\n# comment\n"
-                + json.dumps({"audio": "/abs/b.wav", "text": "hello"})
+                + json.dumps({"audio": str(abs_audio), "text": "hello"})
                 + "\n",
                 encoding="utf-8",
             )
@@ -149,7 +152,7 @@ class ManifestTests(unittest.TestCase):
             self.assertEqual(items[0].audio, tmp / "a.wav")
             self.assertEqual(items[0].text, "မင်္ဂလာပါ")
             self.assertEqual(items[0].duration, 1.5)
-            self.assertEqual(items[1].audio, Path("/abs/b.wav"))
+            self.assertEqual(items[1].audio, abs_audio)
             self.assertIsNone(items[1].duration)
 
     def test_tsv(self):
@@ -189,8 +192,9 @@ class ManifestTests(unittest.TestCase):
             self.assertEqual(items[0].text, "မင်္ဂလာပါ")
 
     def test_missing_manifest_raises_system_exit(self):
-        with self.assertRaises(SystemExit):
-            bench.load_manifest(Path("/nonexistent/eval.jsonl"))
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(SystemExit):
+                bench.load_manifest(Path(tmp) / "missing" / "eval.jsonl")
 
 
 class FleursLoaderTests(unittest.TestCase):

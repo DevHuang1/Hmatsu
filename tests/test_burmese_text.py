@@ -160,20 +160,22 @@ class PrepareTextTests(unittest.TestCase):
         self.assertNotIn("converted_with", meta)
 
     def test_zawgyi_converted_with_external_tool(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            tool = Path(tmp) / "zg2uni"
-            tool.write_text("#!/bin/sh\nprintf '%s' '" + UNICODE_SAMPLE + "'\n",
-                            encoding="utf-8")
-            tool.chmod(0o755)
-            with mock.patch.object(bt.shutil, "which", return_value=str(tool)):
-                text, meta = bt.prepare_text(ZAWGYI_SAMPLE)
+        # Mock the converter process so this test is platform-neutral (no
+        # /bin/sh script or chmod, both of which fail on Windows).
+        completed = subprocess.CompletedProcess(
+            args=["zg2uni"], returncode=0, stdout=UNICODE_SAMPLE + "\n", stderr="")
+        with mock.patch.object(bt.shutil, "which", return_value="zg2uni"), \
+                mock.patch.object(bt.subprocess, "run", return_value=completed) as run:
+            text, meta = bt.prepare_text(ZAWGYI_SAMPLE)
         self.assertEqual(text, UNICODE_SAMPLE)
         self.assertTrue(meta["zawgyi_suspected"])
         self.assertEqual(meta["converted_with"], "zg2uni")
         self.assertTrue(meta["changed"])
+        self.assertEqual(run.call_args.kwargs.get("input"), ZAWGYI_SAMPLE)
+        self.assertEqual(run.call_args.kwargs.get("timeout"), 10)
 
     def test_converter_timeout_falls_back_to_original(self):
-        with mock.patch.object(bt.shutil, "which", return_value="/bin/zg2uni"), \
+        with mock.patch.object(bt.shutil, "which", return_value="zg2uni"), \
                 mock.patch.object(bt.subprocess, "run",
                                   side_effect=subprocess.TimeoutExpired("zg2uni", 10)):
             text, meta = bt.prepare_text(ZAWGYI_SAMPLE)

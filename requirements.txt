@@ -1,3 +1,5 @@
-# Local capture/transcribe app (Apple Silicon, Python 3.12)
-mlx-qwen3-asr==0.4.4
+# Local capture/transcribe app (Apple Silicon macOS for MLX transcription;
+# Windows can install the capture dependencies but should use cloud mode).
+mlx-qwen3-asr==0.4.4; sys_platform == "darwin" and platform_machine == "arm64"
 sounddevice==0.5.6
+numpy>=1.24

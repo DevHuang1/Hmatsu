@@ -106,7 +106,15 @@ def _session_turns(files):
 
 
 def transcribe_files(model_dir: Path, files, out_dir: Path) -> dict:
-    from mlx_qwen3_asr import Session
+    try:
+        from mlx_qwen3_asr import Session
+    except ImportError as exc:
+        raise SystemExit(
+            "Local transcription needs Apple Silicon macOS (the MLX runtime "
+            "mlx_qwen3_asr is Apple-only).\n"
+            "On Windows, open the hosted Athan/Hmatsu web app in a browser "
+            "(cloud mode) instead — no local install is needed."
+        ) from exc
 
     out_dir.mkdir(parents=True, exist_ok=True)
     print(f"Loading model from {model_dir} ...", flush=True)

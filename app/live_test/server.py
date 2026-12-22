@@ -50,7 +50,13 @@ def _rate_record(key, limit, window=60):
 
 def load_model():
     global session, load_seconds
-    from mlx_qwen3_asr import Session
+    try:
+        from mlx_qwen3_asr import Session
+    except ImportError as exc:
+        raise SystemExit(
+            "This local model server needs Apple Silicon macOS (MLX).\n"
+            "On Windows, open the hosted Hmatsu web app in a browser instead."
+        ) from exc
 
     t0 = time.time()
     session = Session(model=str(MODEL_DIR))

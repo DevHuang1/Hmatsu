@@ -22,6 +22,9 @@ deliver the summary to the classroom Telegram group — automatically.
 > Why transcription stays on the Mac: Raj's MLX runtime needs Apple Silicon.
 > Railway is Linux, so your Mac does capture + transcription during/after the
 > period and sends only the **text** to Railway. Audio never leaves your machine.
+> **Windows / Linux / phones:** use the hosted cloud mode instead — any modern
+> browser records audio and the Railway server transcribes it. No Mac or local
+> Python install is needed.
 
 ## Folder layout
 
@@ -56,16 +59,18 @@ machine-specific). To move it anywhere (another folder or another Mac):
 1. Copy the entire `Athan/` folder, including `model/` (~4.4 GB).
 2. On the new machine run `./setup.sh` — it recreates `.venv`
    (Python 3.12 via `uv`; needs Apple Silicon + macOS, and `uv` installed:
-   `brew install uv`).
+   `brew install uv`). This local MLX path is macOS-only; Windows users use
+   the hosted URL in a browser (see **Windows** below).
 3. Done — all paths inside the code are relative to the project folder.
 
 ## Everything on Railway (current setup)
 
 The whole pipeline can run in the cloud; only the **microphone** stays on the
-Mac (it's the browser that records audio):
+operator's device — any modern browser on **Windows, macOS, Linux, iPhone or
+Android** works (no Mac or local Python install needed in cloud mode):
 
 ```
-Mac browser (mic) ──WAV──▶ Railway: Athan server (this repo's server/)
+Browser on Windows/Mac/phone (mic) ──WAV──▶ Railway: Athan server (this repo's server/)
                             ├── /transcribe → ASR service (llama.cpp + Raj GGUF, private network)
                             ├── Postgres: stores transcript + cleaned text + notes (AI context)
                             ├── OpenRouter: clean-up + structured notes
@@ -90,7 +95,31 @@ Two services in the Railway project:
 | `athan-asr` | this repo, Dockerfile `asr/Dockerfile` | llama.cpp at the pinned Raj revision + Raj GGUF, private network only, no public domain |
 | `Postgres` | Railway database | referenced as `${{Postgres.DATABASE_URL}}` |
 
-## One-press UI (local, MLX)
+## Windows (and Linux / phone)
+
+**Cloud mode works on Windows:** open `https://<your-service>.up.railway.app/`
+in Chrome or Edge, fill Class settings, press Start and Stop — exactly like the
+macOS path. Everything after recording runs on the Railway server (Linux).
+
+What is still macOS-only, by design:
+
+- **Local MLX transcription** (`app/transcribe.py`, `app/live_test/server.py`)
+  and the `mlx-qwen3-asr` package — Apple's MLX runtime needs Apple Silicon.
+  The CLI `record` command captures on Windows via `sounddevice`, but its
+  default local transcribe step will stop with a clear message telling you to
+  use cloud mode.
+- `setup.sh` and `Athan.command` are macOS launchers. On Windows just use the
+  hosted web app. To run the Python server locally on Windows, use
+  `py -3 server/server.py` with the environment variables from
+  `server/env.example.txt` (stdlib + optional `psycopg[binary]`).
+- The ASR service is a Linux Docker image on Railway; llama.cpp also supports
+  native Windows if you ever want a local `llama-server.exe` with the Raj GGUF.
+
+The evaluation harness works on Windows with `--backend http` / `--backend
+athan`; only `--backend mlx` needs a Mac. Unit tests run on Windows too
+(`python -m unittest discover -s tests`).
+
+## One-press UI (local, MLX — macOS Apple Silicon only)
 
 ```bash
 ./setup.sh        # one time

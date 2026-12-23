@@ -1,7 +1,7 @@
 # ASR evaluation harness
 
 `eval/benchmark_asr.py` runs the same clips through different ASR variants
-(MLX Raj on the Mac, Raj GGUF behind llama.cpp on Railway, the Athan server)
+(MLX Raj on the Mac, Raj GGUF behind llama.cpp on Railway, the Hmatsu server)
 and reports CER, WER, sentence exact match, real-time factor and a
 silence-hallucination check, so a model or setting can be picked per device.
 
@@ -21,9 +21,9 @@ From the repository root:
 python -m eval.benchmark_asr --manifest eval.jsonl --backend http \
   --asr-url http://127.0.0.1:8080 --out results.md --label Raj-1.7B-GGUF
 
-# Athan server /transcribe (raw WAV + optional bearer token)
-python -m eval.benchmark_asr --manifest eval.jsonl --backend athan \
-  --athan-url https://YOUR-APP.up.railway.app --token "$ATHAN_API_TOKEN"
+# Hmatsu server /transcribe (raw WAV + optional bearer token)
+python -m eval.benchmark_asr --manifest eval.jsonl --backend hmatsu \
+  --hmatsu-url https://YOUR-APP.up.railway.app --token "$HMATSU_API_TOKEN"
 
 # FLEURS Burmese test split (needs `pip install datasets huggingface_hub`)
 python -m eval.benchmark_asr --fleurs my_mm --limit 50 --out results.md
@@ -53,11 +53,11 @@ continues.
 |---|---|---|
 | `mlx` (default) | `mlx_qwen3_asr.Session(model=...).transcribe()` | Apple Silicon, project venv, `--model-dir` (default `model/Raj-1.7B`) |
 | `http` | `POST --asr-url/v1/audio/transcriptions` (multipart `file` + `model=whisper-1`) | a llama.cpp ASR server |
-| `athan` | `POST --athan-url/transcribe` (raw WAV, optional `--token`) | an Athan server |
+| `hmatsu` (legacy alias: `athan`) | `POST --hmatsu-url/transcribe` (raw WAV, optional `--token`) | an Hmatsu server |
 
 For `http`, each file is sent as one request: keep clips short (llama.cpp
-silently truncates beyond its ASR context, ~30 s of audio). The Athan server
-chunks long audio itself, so `athan` is the right backend for long recordings.
+silently truncates beyond its ASR context, ~30 s of audio). The Hmatsu server
+chunks long audio itself, so `hmatsu` is the right backend for long recordings.
 
 ## Metrics
 

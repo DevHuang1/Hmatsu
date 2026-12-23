@@ -1,7 +1,7 @@
 ## Design Context
 
 ### Users
-Students following Burmese and English lectures use Athan on phones and desktops to record a class, check the transcript and study the generated notes.
+Students following Burmese and English lectures use Hmatsu on phones and desktops to record a class, check the transcript and study the generated notes.
 
 ### Brand Personality
 Friendly, curious and focused. A student should be able to tell at a glance whether a lecture is being captured.

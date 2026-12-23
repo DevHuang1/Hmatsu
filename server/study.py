@@ -1,4 +1,4 @@
-"""Study-pack generators for Athan: quiz, flashcards, mind map, Anki export.
+"""Study-pack generators for Hmatsu: quiz, flashcards, mind map, Anki export.
 
 Pure stdlib and deliberately free of server imports (no DB, no HTTP), so the
 same code can run in unit tests, the web UI's backend and a future CLI.
@@ -343,16 +343,16 @@ def make_flashcards(structured, limit=20):
         cards.append({"front": front, "back": back, "tags": tags})
 
     for term, note in _vocabulary(structured):
-        add(term, note, "athan vocabulary")
+        add(term, note, "hmatsu vocabulary")
     for question in _items(structured.get("questions")):
         answer = _best_answer(question, structured)
         if not answer:
             summary = _clean(structured.get("summary"))
             answer = (re.split(r"(?<=[.!?။])\s+", summary)[0]
                       if summary else "Review the class notes.")
-        add(question, answer, "athan questions")
+        add(question, answer, "hmatsu questions")
     for point in _items(structured.get("key_points")):
-        add(_cloze(point), point, "athan key-points")
+        add(_cloze(point), point, "hmatsu key-points")
     return cards[:limit]
 
 
@@ -425,7 +425,7 @@ def _anki_id(text):
     return int(hashlib.sha256(text.encode("utf-8")).hexdigest()[:12], 16)
 
 
-def build_apkg(cards, deck_name="Athan"):
+def build_apkg(cards, deck_name="Hmatsu"):
     """A .apkg file as bytes, using genanki when it is installed.
 
     genanki is an optional dependency (it is not in requirements.txt), so a
@@ -438,10 +438,10 @@ def build_apkg(cards, deck_name="Athan"):
         raise RuntimeError(
             "genanki is not installed, so .apkg export is unavailable; "
             "install it with `pip install genanki` or use the CSV export") from exc
-    deck_name = _clean(deck_name) or "Athan"
+    deck_name = _clean(deck_name) or "Hmatsu"
     model = genanki.Model(
         _anki_id("athan-basic-model"),
-        "Athan Basic",
+        "Hmatsu Basic",
         fields=[{"name": "Front"}, {"name": "Back"}],
         templates=[{
             "name": "Card 1",

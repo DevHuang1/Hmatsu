@@ -1,4 +1,4 @@
-"""Athan CLI.
+"""Hmatsu CLI.
 
   record      Capture a class period from the mic, transcribe it locally,
               then upload the transcript to the Railway server.
@@ -34,7 +34,7 @@ def cmd_record(args) -> int:
         return 1
     if not args.no_transcribe:
         run_transcribe(session_dir, Path(args.model))
-    server_url = args.server_url or os.environ.get("ATHAN_SERVER_URL") or os.environ.get("RAILWAY_URL")
+    server_url = args.server_url or os.environ.get("HMATSU_SERVER_URL") or os.environ.get("ATHAN_SERVER_URL") or os.environ.get("RAILWAY_URL")
     if server_url and not args.no_upload:
         run_upload(session_dir, server_url, getattr(args, "api_token", ""))
     elif not args.no_upload:
@@ -84,16 +84,16 @@ def cmd_transcribe(args) -> int:
 
 
 def cmd_upload(args) -> int:
-    server_url = args.server_url or os.environ.get("ATHAN_SERVER_URL") or os.environ.get("RAILWAY_URL")
+    server_url = args.server_url or os.environ.get("HMATSU_SERVER_URL") or os.environ.get("ATHAN_SERVER_URL") or os.environ.get("RAILWAY_URL")
     if not server_url:
-        print("--server-url (or ATHAN_SERVER_URL env) is required", file=sys.stderr)
+        print("--server-url (or HMATSU_SERVER_URL env) is required", file=sys.stderr)
         return 2
     run_upload(Path(args.path), server_url, getattr(args, "api_token", ""))
     return 0
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(prog="athan", description=__doc__)
+    p = argparse.ArgumentParser(prog="hmatsu", description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
 
     r = sub.add_parser("record", help="record a period, transcribe, upload")
@@ -107,7 +107,7 @@ def main() -> int:
     r.add_argument("--out-root", default=str(DEFAULT_DATA))
     r.add_argument("--model", default=str(DEFAULT_MODEL))
     r.add_argument("--server-url", default="")
-    r.add_argument("--api-token", default="", help="server API_TOKEN (or set ATHAN_API_TOKEN env)")
+    r.add_argument("--api-token", default="", help="server API_TOKEN (or set HMATSU_API_TOKEN env; legacy ATHAN_API_TOKEN works)")
     r.add_argument("--no-transcribe", action="store_true")
     r.add_argument("--no-upload", action="store_true")
     r.set_defaults(func=cmd_record)
@@ -121,7 +121,7 @@ def main() -> int:
     u = sub.add_parser("upload", help="upload a session folder to the server")
     u.add_argument("path")
     u.add_argument("--server-url", default="")
-    u.add_argument("--api-token", default="", help="server API_TOKEN (or set ATHAN_API_TOKEN env)")
+    u.add_argument("--api-token", default="", help="server API_TOKEN (or set HMATSU_API_TOKEN env; legacy ATHAN_API_TOKEN works)")
     u.set_defaults(func=cmd_upload)
 
     args = p.parse_args()

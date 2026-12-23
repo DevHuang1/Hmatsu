@@ -144,7 +144,7 @@ class StudyModuleTests(unittest.TestCase):
         by_front = {c["front"]: c for c in cards}
         self.assertIn("Chlorophyll", by_front)
         self.assertIn("pigment", by_front["Chlorophyll"]["back"])
-        self.assertEqual(by_front["Chlorophyll"]["tags"], "athan vocabulary")
+        self.assertEqual(by_front["Chlorophyll"]["tags"], "hmatsu vocabulary")
         for card in cards:
             self.assertTrue(card["front"] and card["back"] and card["tags"])
         self.assertLessEqual(len(cards), 20)

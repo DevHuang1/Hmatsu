@@ -1,7 +1,7 @@
-"""Optional speaker diarization for Athan's Mac recorder (pyannote.audio).
+"""Optional speaker diarization for Hmatsu's Mac recorder (pyannote.audio).
 
 Off unless ALL of these hold:
-  * ``ATHAN_DIARIZE=1``
+  * ``HMATSU_DIARIZE=1`` (legacy ``ATHAN_DIARIZE=1`` also works)
   * a Hugging Face token in ``HF_TOKEN`` or ``HUGGINGFACE_TOKEN`` (accept the
     model terms on the model page first)
   * ``pyannote.audio`` is installed
@@ -32,7 +32,7 @@ def _hf_token():
 
 
 def enabled():
-    return (os.environ.get("ATHAN_DIARIZE") or "").strip().lower() in _TRUTHY
+    return (os.environ.get("HMATSU_DIARIZE") or os.environ.get("ATHAN_DIARIZE") or "").strip().lower() in _TRUTHY
 
 
 def model_id():
@@ -73,7 +73,7 @@ def diarize_file(path, num_speakers=None):
     Raises RuntimeError with a clear message when diarization is unavailable.
     """
     if not enabled():
-        raise RuntimeError("Diarization is off: set ATHAN_DIARIZE=1 to enable it.")
+        raise RuntimeError("Diarization is off: set HMATSU_DIARIZE=1 (legacy ATHAN_DIARIZE also works) to enable it.")
     if not _hf_token():
         raise RuntimeError(
             "Diarization needs a Hugging Face token: set HF_TOKEN (or "

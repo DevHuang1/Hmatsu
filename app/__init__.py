@@ -1,1 +1,1 @@
-"""Athan local capture + transcription app."""
+"""Hmatsu local capture + transcription app."""

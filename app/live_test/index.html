@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Athan အသံ — Lecture recorder &amp; study notes</title>
+<title>Hmatsu မှတ်စု — Lecture recorder &amp; study notes</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#6143d6">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
@@ -756,7 +756,7 @@
           </g>
         </svg>
       </span>
-      <span class="brand-name">Athan</span>
+      <span class="brand-name">Hmatsu</span>
       <span class="brand-my" lang="my">အသံ</span>
     </div>
     <div class="topbar-right">
@@ -1145,12 +1145,12 @@
         </select>
       </label>
 
-      <h3 class="modal-section">Athan server</h3>
+      <h3 class="modal-section">Hmatsu server</h3>
       <div class="settings-grid">
-        <label class="field wide" id="serverUrlField">Athan server URL
+        <label class="field wide" id="serverUrlField">Hmatsu server URL
           <input type="text" id="serverUrlInput" placeholder="https://your-app.up.railway.app" autocomplete="off">
         </label>
-        <p class="hint wide" id="serverModeHint" hidden>Using the Athan server that is hosting this page — no server URL needed.</p>
+        <p class="hint wide" id="serverModeHint" hidden>Using the Hmatsu server that is hosting this page — no server URL needed.</p>
         <label class="field wide">Server password
           <input type="password" id="apiTokenInput" placeholder="Password (API_TOKEN) set on the server" autocomplete="off">
         </label>
@@ -1167,7 +1167,7 @@
       <div class="ai-chips" id="tgChats" style="margin-top:10px;"></div>
 
       <p class="about-note" id="aboutNote">Transcription runs locally on this Mac — audio never leaves this machine.
-      Only the transcript text is sent for AI notes: to your Athan server when a server URL is set (it stores the session and delivers to Telegram),
+      Only the transcript text is sent for AI notes: to your Hmatsu server when a server URL is set (it stores the session and delivers to Telegram),
       otherwise to the AI provider configured in <code>.env</code>.</p>
     </div>
     <div class="modal-foot">
@@ -1183,7 +1183,7 @@
     </div>
     <div class="modal-body">
       <label class="field">Password
-        <input type="password" id="pwGateInput" placeholder="Password set on the Athan server" autocomplete="current-password">
+        <input type="password" id="pwGateInput" placeholder="Password set on the Hmatsu server" autocomplete="current-password">
       </label>
       <label class="field" style="margin-top:12px;">Your Telegram username
         <input type="text" id="pwGateUsername" placeholder="@yourname" autocomplete="username">
@@ -1288,7 +1288,7 @@ let transcriptParts = [];
 let recStartedAt = 0, recStartedIso = "", recBaseMs = 0, segStartedAt = 0, tickTimer = null, rafId = null;
 let wakeLock = null;
 let starting = false, processing = false;
-let hostedOnAthan = false; // true when this page itself is served by the Athan server
+let hostedOnHmatsu = false; // true when this page itself is served by the Hmatsu server
 let lastFocused = null;
 
 const REC_SAMPLE_RATE = 16000; // what the ASR server expects (and what encodeWav writes)
@@ -1330,10 +1330,10 @@ function fmtClock(ms) {
 }
 function aiIdleStatus() {
   if (healthChecked && !aiConfigured) {
-    aiStatusEl.textContent = hostedOnAthan
+    aiStatusEl.textContent = hostedOnHmatsu
       ? "Basic notes only — no AI key configured on the server."
       : "Basic notes only — no AI key configured in .env.";
-    aiStatusEl.title = hostedOnAthan
+    aiStatusEl.title = hostedOnHmatsu
       ? "No AI key configured on the server — fallback notes are used."
       : "No AI key configured — set LLM_API_KEY in .env for AI notes (fallback otherwise).";
   } else {
@@ -1351,15 +1351,15 @@ function refreshSession() {
   addSubjectBtn.classList.toggle("has-subject", !!s);
   addSubjectBtn.title = s ? "Subject: " + s : "Set subject";
   editTitleBtn.setAttribute("aria-label", t ? "Edit title: " + t : "Edit session title");
-  heroHint.textContent = hostedOnAthan ? DEFAULT_HINT : LOCAL_HINT;
+  heroHint.textContent = hostedOnHmatsu ? DEFAULT_HINT : LOCAL_HINT;
   if (serverHelp) {
-    serverHelp.textContent = hostedOnAthan
-      ? "This page is hosted by your Athan server, so the server URL is not needed. The password is asked once when sending, then remembered on this device."
+    serverHelp.textContent = hostedOnHmatsu
+      ? "This page is hosted by your Hmatsu server, so the server URL is not needed. The password is asked once when sending, then remembered on this device."
       : "Leave the server URL blank to transcribe and generate notes locally. When sending to a server, the password is asked once and remembered on this device.";
   }
-  aboutNote.innerHTML = hostedOnAthan
-    ? "This page is hosted by your Athan server — audio and transcripts are processed on the server, and finished notes can be delivered to Telegram and Notion."
-    : "Transcription runs locally on this Mac — audio never leaves this machine. Only the transcript text is sent for AI notes: to your Athan server when a server URL is set (it stores the session and delivers to Telegram), otherwise to the AI provider configured in <code>.env</code>.";
+  aboutNote.innerHTML = hostedOnHmatsu
+    ? "This page is hosted by your Hmatsu server — audio and transcripts are processed on the server, and finished notes can be delivered to Telegram and Notion."
+    : "Transcription runs locally on this Mac — audio never leaves this machine. Only the transcript text is sent for AI notes: to your Hmatsu server when a server URL is set (it stores the session and delivers to Telegram), otherwise to the AI provider configured in <code>.env</code>.";
 }
 function renderDate() {
   sessionDate.textContent = new Date().toLocaleDateString("en-US", {
@@ -1449,8 +1449,8 @@ function applyTheme(theme, persist) {
 function serverUrl() {
   const v = serverUrlInput.value.trim().replace(/\/+$/, "");
   if (v) return v;
-  // Same-origin mode: page served by the Athan server (e.g. on Railway).
-  return hostedOnAthan ? location.origin : "";
+  // Same-origin mode: page served by the Hmatsu server (e.g. on Railway).
+  return hostedOnHmatsu ? location.origin : "";
 }
 function authHeaders() {
   const h = { "Content-Type": "application/json" };
@@ -1469,8 +1469,8 @@ function ensurePassword(force) {
   const cur = apiTokenInput.value.trim();
   if (cur && !force) return cur;
   const pw = prompt(force
-    ? "Wrong server password — enter the Athan server password:"
-    : "Enter the Athan server password (it will be remembered on this Mac):");
+    ? "Wrong server password — enter the Hmatsu server password:"
+    : "Enter the Hmatsu server password (it will be remembered on this Mac):");
   if (pw === null) return null;
   if (pw.trim()) {
     apiTokenInput.value = pw.trim();
@@ -2319,8 +2319,8 @@ async function retrySessionUpload(s) {
   if (uploadInFlight.has(s.id)) return;
   const token = apiTokenInput.value.trim();
   const base = s.serverUrl || "";
-  if (!base && !hostedOnAthan) return;
-  if (!token && !hostedOnAthan) return; // password needed: the banner asks
+  if (!base && !hostedOnHmatsu) return;
+  if (!token && !hostedOnHmatsu) return; // password needed: the banner asks
   uploadInFlight.add(s.id);
   try {
     s.uploadState = "sending";
@@ -2441,8 +2441,8 @@ function updateMediaSession() {
     if (recording) {
       if (typeof MediaMetadata !== "undefined") {
         navigator.mediaSession.metadata = new MediaMetadata({
-          title: "Athan — recording lecture",
-          artist: "Athan",
+          title: "Hmatsu — recording lecture",
+          artist: "Hmatsu",
           album: titleInput.value.trim() || "Lecture recorder",
         });
       }
@@ -2468,7 +2468,7 @@ async function startRecording() {
   syncControls();
   showError("");
   setStatus("Opening microphone…", "");
-  if (hostedOnAthan) {
+  if (hostedOnHmatsu) {
     // Segments transcribe on the server during recording: make sure the
     // saved password (if any) works, otherwise forget it and ask fresh.
     if (apiTokenInput.value.trim() && !(await verifySavedPassword())) clearSavedPassword();
@@ -2822,14 +2822,14 @@ function downloadText(filename, text, type) {
 }
 function notesFilename(ext) {
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-  return "athan-notes-" + stamp + "." + ext;
+  return "hmatsu-notes-" + stamp + "." + ext;
 }
 function printNotes() {
   const md = aiMarkdown();
   if (!md) return;
   const w = window.open("", "_blank");
   if (!w) { showError("Pop-up blocked. Allow pop-ups for this page to save as PDF."); return; }
-  w.document.write(`<!DOCTYPE html><html><head><title>${(lastAi && lastAi.title || "Athan notes").replace(/</g, "")}</title>
+  w.document.write(`<!DOCTYPE html><html><head><title>${(lastAi && lastAi.title || "Hmatsu notes").replace(/</g, "")}</title>
 <style>
   body { font-family: "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Myanmar", sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; line-height: 1.65; color: #23203f; }
   h1 { font-size: 26px; margin-bottom: 4px; } h2 { font-size: 17px; margin-top: 22px; border-bottom: 1px solid #e3dfd4; padding-bottom: 4px; } h3 { font-size: 14px; letter-spacing: .04em; text-transform: uppercase; color: #4f33bd; }
@@ -2938,7 +2938,7 @@ function revealTimestamp(ts, fallbackText, anchorEl) {
 
 function studyFilename(ext) {
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-  return "athan-study-" + stamp + "." + ext;
+  return "hmatsu-study-" + stamp + "." + ext;
 }
 function sessionApi(kind) {
   return serverUrl() + "/api/sessions/" + encodeURIComponent(currentServerSessionId) + "/" + kind;
@@ -2992,7 +2992,7 @@ async function createStudyPack(force) {
   if (studyBusy) return;
   if (!currentServerSessionId) { notice("Create notes from a saved server lecture first"); return; }
   if (!force && studyPack && studyPackFor === currentServerSessionId) { activateStudyTab("quiz"); return; }
-  if (!serverUrl() && !hostedOnAthan) { showStudyError("Set the Athan server URL in Settings first."); return; }
+  if (!serverUrl() && !hostedOnHmatsu) { showStudyError("Set the Hmatsu server URL in Settings first."); return; }
   studyBusy = true;
   studyLoading.hidden = false;
   studyError.hidden = true;
@@ -3589,7 +3589,7 @@ async function summarizeWithAi() {
 }
 
 async function uploadAndTrack() {
-  // One-press mode: send the finished session to the Athan server, which
+  // One-press mode: send the finished session to the Hmatsu server, which
   // stores it, runs AI cleanup + notes, and delivers to Telegram/Notion.
   // The page only shows the final result (placeholder hidden while it runs).
   if (aiBusy) return;
@@ -3732,8 +3732,8 @@ async function uploadAndTrack() {
     }
   }
   if (gen === notesGen) {
-    aiStatusEl.textContent = "Server is still processing — check the Athan server dashboard for session " + String(data.id).slice(0, 8);
-    if (aiEmptyText) aiEmptyText.textContent = "Still processing on the server — check the Athan dashboard for this session.";
+    aiStatusEl.textContent = "Server is still processing — check the Hmatsu server dashboard for session " + String(data.id).slice(0, 8);
+    if (aiEmptyText) aiEmptyText.textContent = "Still processing on the server — check the Hmatsu dashboard for this session.";
   }
   aiBusy = false;
   syncControls();
@@ -3786,7 +3786,7 @@ function tgRefreshHint() {
 }
 async function tgJson(path, body) {
   const base = serverUrl();
-  if (!base) throw new Error("enter the Athan server URL above first");
+  if (!base) throw new Error("enter the Hmatsu server URL above first");
   const res = await fetch(base + path, {
     method: body === undefined ? "GET" : "POST",
     headers: body === undefined ? authGetHeaders() : authHeaders(),
@@ -3798,7 +3798,7 @@ async function tgJson(path, body) {
   return data;
 }
 async function tgFind() {
-  if (!serverUrl()) { tgStatus.textContent = "Enter the Athan server URL in Settings first."; return; }
+  if (!serverUrl()) { tgStatus.textContent = "Enter the Hmatsu server URL in Settings first."; return; }
   if (ensurePassword() === null) { tgStatus.textContent = "Cancelled — password is needed to talk to the server."; return; }
   tgStatus.textContent = "Looking for groups…";
   tgChats.innerHTML = "";
@@ -3839,7 +3839,7 @@ async function tgSelect(chatId) {
   }
 }
 async function tgTest() {
-  if (!serverUrl()) { tgStatus.textContent = "Enter the Athan server URL in Settings first."; return; }
+  if (!serverUrl()) { tgStatus.textContent = "Enter the Hmatsu server URL in Settings first."; return; }
   if (ensurePassword() === null) { tgStatus.textContent = "Cancelled — password is needed to talk to the server."; return; }
   tgStatus.textContent = "Sending test message…";
   try {
@@ -3919,7 +3919,7 @@ fileInput.addEventListener("change", async () => {
   const f = fileInput.files[0];
   if (!f) return;
   showError("");
-  if (hostedOnAthan) ensurePassword();
+  if (hostedOnHmatsu) ensurePassword();
   resetNotes();
   segIndex += 1;
   updateCounts();
@@ -3989,7 +3989,7 @@ downloadBtn.addEventListener("click", () => {
   const url = URL.createObjectURL(new Blob([text + "\n"], { type: "text/plain;charset=utf-8" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = "athan-transcript-" + stamp + ".txt";
+  a.download = "hmatsu-transcript-" + stamp + ".txt";
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   notice("Transcript downloaded");
@@ -4031,7 +4031,7 @@ async function loadHistory() {
   if (!statusEl || !listEl) return;
   const base = serverUrl();
   if (!base) {
-    statusEl.textContent = "Set the Athan server URL in Settings to load history.";
+    statusEl.textContent = "Set the Hmatsu server URL in Settings to load history.";
     return;
   }
   if (!apiTokenInput.value.trim()) {
@@ -4149,7 +4149,7 @@ clearTranscript();
 tgRefreshHint();
 initLocalSave();
 
-// PWA: the manifest and service worker are served by the Athan server
+// PWA: the manifest and service worker are served by the Hmatsu server
 // (same origin). Registration is best effort and never breaks the app.
 (function registerPwa() {
   if (!("serviceWorker" in navigator)) return;
@@ -4163,7 +4163,7 @@ initLocalSave();
   });
 })();
 
-// Show whether the local model server or hosted Athan server is reachable.
+// Show whether the local model server or hosted Hmatsu server is reachable.
 fetch("/health").then((r) => r.json()).then((h) => {
   if (!h.ok) {
     setStatus("Connecting…", "Waiting for the model to load.");
@@ -4171,27 +4171,27 @@ fetch("/health").then((r) => r.json()).then((h) => {
     return;
   }
   healthChecked = true;
-  hostedOnAthan = h.service === "Athan server";
+  hostedOnHmatsu = h.service === "Hmatsu server";
   aiConfigured = !!h.llm;
   ttsBtn.hidden = !h.tts;
   ocrBtn.hidden = !h.ocr;
   refreshSession();
-  const detail = hostedOnAthan
+  const detail = hostedOnHmatsu
     ? "Server connected. Press Start and speak."
     : "Model loaded in " + h.load_seconds + "s. Press Start and speak.";
   if (!recording && !processing) setStatus("Ready to record", detail);
   else statusDetail.textContent = detail;
   serverPill.classList.add("ready");
-  serverPillText.textContent = hostedOnAthan ? "Server ready" : "Model ready";
+  serverPillText.textContent = hostedOnHmatsu ? "Server ready" : "Model ready";
   if (!aiConfigured && !lastAi && !aiBusy) aiIdleStatus();
-  if (hostedOnAthan) {
+  if (hostedOnHmatsu) {
     serverUrlField.hidden = true; // same-origin: no URL needed
     serverModeHint.hidden = false;
   }
-  if (hostedOnAthan && h.telegram === false) {
+  if (hostedOnHmatsu && h.telegram === false) {
     tgFindBtn.disabled = true;
     tgTestBtn.disabled = true;
-    tgStatus.textContent = "Bot token not set on the server (Railway → athan-server → TELEGRAM_BOT_TOKEN).";
+    tgStatus.textContent = "Bot token not set on the server (Railway → hmatsu-server → TELEGRAM_BOT_TOKEN).";
   }
   tgRefreshHint();
   gateRequired = !!h.auth_required;
@@ -4199,12 +4199,12 @@ fetch("/health").then((r) => r.json()).then((h) => {
   loadGroups();
   loadHistory();
 }).catch(() => {
-  showError(hostedOnAthan
-    ? "Cannot reach the Athan server. Check your connection and reload the page."
+  showError(hostedOnHmatsu
+    ? "Cannot reach the Hmatsu server. Check your connection and reload the page."
     : "Cannot reach the local server. Is server.py running on port 8765?");
   setStatus("Server unreachable", "Start the server, then reload this page.");
   serverPill.classList.add("down");
-  serverPillText.textContent = hostedOnAthan ? "Offline" : "Server unreachable";
+  serverPillText.textContent = hostedOnHmatsu ? "Offline" : "Server unreachable";
   refreshSession();
   heroHint.textContent = "Can't reach the server — start it and reload this page.";
 });

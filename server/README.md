@@ -1,4 +1,4 @@
-# Athan server (Railway)
+# Hmatsu server (Railway)
 
 Dependency-free Python service: stores class transcripts, structures them
 into notes, creates a Notion page, and posts to Telegram.

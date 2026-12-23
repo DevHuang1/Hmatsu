@@ -1,7 +1,7 @@
-/* Athan service worker: caches the app shell so the UI still opens when the
+/* Hmatsu service worker: caches the app shell so the UI still opens when the
  * network is down. API calls and audio uploads are never cached. Bump
  * VERSION when the shell changes; old caches are deleted on activate. */
-const VERSION = "athan-shell-v2";
+const VERSION = "hmatsu-shell-v3";
 const SHELL_CACHE = VERSION;
 
 const SHELL_URLS = [

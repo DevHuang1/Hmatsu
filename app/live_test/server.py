@@ -22,14 +22,14 @@ MODEL_DIR = HERE.parents[1] / "model" / "Raj-1.7B" / "mlx"
 MAX_UPLOAD = 50 * 1024 * 1024  # 50 MB
 MAX_STRUCTURE = 5 * 1024 * 1024  # 5 MB of transcript JSON
 
-# Reuse the main Athan server's AI structuring (OpenRouter etc.). Importing
+# Reuse the main Hmatsu server's AI structuring (OpenRouter etc.). Importing
 # it also loads the project .env into this process (dev convenience; the
 # key itself is never sent to the browser — /health only reports a boolean).
 sys.path.insert(0, str(HERE.parents[1] / "server"))
 try:
-    import server as athan_server
+    import server as hmatsu_server
 except Exception:
-    athan_server = None
+    hmatsu_server = None
 
 session = None
 load_seconds = None
@@ -167,7 +167,7 @@ class Handler(BaseHTTPRequestHandler):
     def _handle_structure(self):
         """POST /structure {text, title?, subject?} -> structured notes JSON.
 
-        Delegates to the main Athan server's llm_structure (OpenRouter /
+        Delegates to the main Hmatsu server's llm_structure (OpenRouter /
         any OpenAI-compatible API from .env / environment), with its
         extractive fallback. Localhost dev tool only.
         """
@@ -189,16 +189,16 @@ class Handler(BaseHTTPRequestHandler):
             "subject": str(payload.get("subject") or ""),
             "transcript_text": text,
         }
-        if athan_server is None:
+        if hmatsu_server is None:
             self._json({"error": "AI structuring module unavailable (server/server.py import failed)"}, 503)
             return
         try:
             # Same pipeline as the server: correct ASR errors first, then
             # structure. cleaned_text is returned for the UI to display.
-            structured, clean_text, clean_meta = athan_server.structure_with_cleanup(sess)
+            structured, clean_text, clean_meta = hmatsu_server.structure_with_cleanup(sess)
             structured["cleaned_text"] = clean_text or ""
         except Exception as e:
-            structured = athan_server.fallback_structure(sess)
+            structured = hmatsu_server.fallback_structure(sess)
             structured["error"] = f"AI structuring failed ({e}); used fallback"
             structured["cleaned_text"] = ""
             structured["transcript_cleanup"] = {"status": "error", "detail": str(e)}

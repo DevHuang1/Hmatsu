@@ -1,5 +1,5 @@
 /*
- * Athan recorder AudioWorkletProcessor.
+ * Hmatsu recorder AudioWorkletProcessor.
  *
  * Runs on the audio thread. It receives microphone frames, resamples them to
  * 16 kHz mono with a stateful linear interpolator, converts the result to
@@ -15,7 +15,7 @@
  *   targetSampleRate {number}  output rate, default 16000
  *   frameSize        {number}  samples per posted chunk, default 2048 (~128 ms)
  */
-class AthanRecorderProcessor extends AudioWorkletProcessor {
+class HmatsuRecorderProcessor extends AudioWorkletProcessor {
   constructor(options) {
     super();
     const opts = (options && options.processorOptions) || {};
@@ -91,4 +91,4 @@ class AthanRecorderProcessor extends AudioWorkletProcessor {
   }
 }
 
-registerProcessor("athan-recorder", AthanRecorderProcessor);
+registerProcessor("athan-recorder", HmatsuRecorderProcessor);

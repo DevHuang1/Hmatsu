@@ -22,7 +22,7 @@ def upload_session(server_url: str, session_dir: Path, api_token: str = "") -> d
         # Notion pages / Telegram messages if you re-run `upload`).
         "client_session_id": session_dir.name,
     }
-    token = api_token or os.environ.get("ATHAN_API_TOKEN") or os.environ.get("API_TOKEN") or ""
+    token = api_token or os.environ.get("HMATSU_API_TOKEN") or os.environ.get("ATHAN_API_TOKEN") or os.environ.get("API_TOKEN") or ""
     headers = {"Content-Type": "application/json"}
     if token:
         headers["Authorization"] = f"Bearer {token}"

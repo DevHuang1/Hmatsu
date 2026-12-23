@@ -27,15 +27,15 @@ automatically.
 > browser records audio and the Railway server transcribes it. No Mac or local
 > Python install is needed.
 >
-> **Naming:** Hmatsu (မှတ်စု) is by **Team Pattinson**. Some existing file
-> names, environment variables and Railway service names keep the original
-> `athan` prefix (`Athan.command`, `ATHAN_API_TOKEN`, `athan-server`,
-> `athan-asr`) so current deployments keep working.
+> **Naming:** Hmatsu (မှတ်စု) is by **Team Pattinson**, on Railway project
+> `Hmatsu` (`hmatsu-server` + `hmatsu-asr`) at
+> `https://hmatsu-server-production.up.railway.app`. Legacy `ATHAN_*`
+> environment names are still accepted as fallbacks.
 
 ## Folder layout
 
 ```
-Athan/                      # repository folder (legacy name kept)
+Hmatsu/                     # fresh clones (older local folders may still be Athan/)
 ├── model/Raj-1.7B/          # Raj weights (MLX + GGUF, ~4.4 GB) — Apache-2.0
 ├── app/
 │   ├── main.py              # CLI: record / transcribe / upload
@@ -62,7 +62,7 @@ Athan/                      # repository folder (legacy name kept)
 The whole folder is self-contained except the Python environment (which is
 machine-specific). To move it anywhere (another folder or another Mac):
 
-1. Copy the entire `Athan/` folder, including `model/` (~4.4 GB).
+1. Copy the entire project folder (`Hmatsu/`, or the older `Athan/` name), including `model/` (~4.4 GB).
 2. On the new machine run `./setup.sh` — it recreates `.venv`
    (Python 3.12 via `uv`; needs Apple Silicon + macOS, and `uv` installed:
    `brew install uv`). This local MLX path is macOS-only; Windows users use
@@ -97,8 +97,8 @@ Two services in the Railway project:
 
 | Service | Source | Notes |
 |---|---|---|
-| `athan-server` | this repo, Dockerfile `server/Dockerfile` | public domain, `ASR_URL` points at `athan-asr` |
-| `athan-asr` | this repo, Dockerfile `asr/Dockerfile` | llama.cpp at the pinned Raj revision + Raj GGUF, private network only, no public domain |
+| `hmatsu-server` | this repo, Dockerfile `server/Dockerfile` | public domain, `ASR_URL` points at `hmatsu-asr` |
+| `hmatsu-asr` | this repo, Dockerfile `asr/Dockerfile` | llama.cpp at the pinned Raj revision + Raj GGUF, private network only, no public domain |
 | `Postgres` | Railway database | referenced as `${{Postgres.DATABASE_URL}}` |
 
 ## Windows (and Linux / phone)
@@ -114,7 +114,7 @@ What is still macOS-only, by design:
   The CLI `record` command captures on Windows via `sounddevice`, but its
   default local transcribe step will stop with a clear message telling you to
   use cloud mode.
-- `setup.sh` and `Athan.command` are macOS launchers. On Windows just use the
+- `setup.sh` and `Hmatsu.command` are macOS launchers. On Windows just use the
   hosted web app. To run the Python server locally on Windows, use
   `py -3 server/server.py` with the environment variables from
   `server/env.example.txt` (stdlib + optional `psycopg[binary]`).
@@ -122,7 +122,7 @@ What is still macOS-only, by design:
   native Windows if you ever want a local `llama-server.exe` with the Raj GGUF.
 
 The evaluation harness works on Windows with `--backend http` / `--backend
-athan`; only `--backend mlx` needs a Mac. Unit tests run on Windows too
+hmatsu`; only `--backend mlx` needs a Mac. Unit tests run on Windows too
 (`python -m unittest discover -s tests`).
 
 ## One-press UI (local, MLX — macOS Apple Silicon only)
@@ -131,7 +131,7 @@ athan`; only `--backend mlx` needs a Mac. Unit tests run on Windows too
 ./setup.sh        # one time
 ```
 
-Then **double-click `Athan.command`** in Finder (it starts the local server and
+Then **double-click `Hmatsu.command`** in Finder (it starts the local server and
 opens `http://127.0.0.1:8765/` in your browser). In the page:
 
 1. Fill **Class settings** once: Subject, Title, and (to use the full
@@ -184,7 +184,7 @@ See `eval/README.md` for the manifest format and metric definitions.
 ## Local usage (CLI)
 
 ```bash
-cd Athan
+cd Hmatsu   # older local copies: cd Athan
 ./setup.sh        # one time
 
 # 1) Quick test with the bundled sample clip
@@ -283,13 +283,13 @@ The page is served with `no-store`, CSP, `nosniff`, frame and referrer
 policies. UI assets and JSON/markdown responses ≥ 1 KB are gzip-compressed
 when the client accepts it (UI shell ~141 KB → ~35 KB, compressed once and
 cached by file mtime); ASR calls share keepalive connections to the private
-`athan-asr` service. Passwords are never interpolated into SQL (all queries are
+`hmatsu-asr` service. Passwords are never interpolated into SQL (all queries are
 parameterized), Telegram HTML output is escaped, and the LLM prompts treat
 transcripts as data — never as instructions.
 
 ### Deploy on Railway
 
-The `athan` project is already set up: a `athan-server` service built from
+The `Hmatsu` project is already set up: a `hmatsu-server` service built from
 this GitHub repo (root directory `server/`) plus a `Postgres` database, with
 `DATABASE_URL` wired as `${{Postgres.DATABASE_URL}}` and a public domain.
 
@@ -309,7 +309,7 @@ Setup from scratch:
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `API_TOKEN` | strongly recommended | shared secret; the client sends `Authorization: Bearer <token>` (set `ATHAN_API_TOKEN` locally or pass `--api-token`) |
+| `API_TOKEN` | strongly recommended | shared secret; the client sends `Authorization: Bearer <token>` (set `HMATSU_API_TOKEN` locally — legacy `ATHAN_API_TOKEN` also works — or pass `--api-token`) |
 | `DATABASE_URL` | for Railway | Postgres connection string (on Railway: `${{Postgres.DATABASE_URL}}`). When set, SQLite/`DATA_DIR` is ignored |
 | `DB_POOL_SIZE` / `DB_POOL_IDLE_SEC` / `DB_POOL_PING_SEC` | optional | idle Postgres connection pool (default 8 idle connections, 300 s idle expiry, ping after 30 s idle). Avoids a fresh TCP+auth connection on every `db()` call; `DB_POOL_SIZE=0` disables pooling |
 | `ASR_CONCURRENCY` | optional | parallel ASR pieces for long uploads (default 4, matching the ASR service's 4 llama.cpp slots); set 2 on a memory-tight container |
@@ -319,11 +319,11 @@ Setup from scratch:
 | `ASR_THREADS_BATCH` / `ASR_BATCH_SIZE` / `ASR_UBATCH_SIZE` | optional (ASR service) | llama.cpp CPU knobs appended to `llama-server` only when set (batch-processing threads, logical/physical batch size). Defaults are unchanged; benchmark one at a time |
 | `TTS_URL` / `TTS_MODEL` / `TTS_VOICE` | optional | OpenAI-compatible TTS endpoint for the "Listen to notes" button (e.g. a local Howard/llama.cpp server). Unset → the endpoint returns 503 and the UI hides the button |
 | `OCR_URL` | optional | OCR endpoint for whiteboard/textbook photos (`{image_base64}` in, JSON out). Unset → 503 and hidden button |
-| `ATHAN_DIARIZE`, `HF_TOKEN`, `DIARIZE_MODEL` | optional (Mac only) | speaker labels in local transcripts via pyannote (`pip install pyannote.audio`, ffmpeg, accepted model licence). Off unless `ATHAN_DIARIZE=1` |
+| `HMATSU_DIARIZE`, `HF_TOKEN`, `DIARIZE_MODEL` | optional (Mac only) | speaker labels in local transcripts via pyannote (`pip install pyannote.audio`, ffmpeg, accepted model licence). Off unless `HMATSU_DIARIZE=1` (legacy `ATHAN_DIARIZE=1` also works) |
 | `GENANKI` | optional | `pip install genanki` enables binary `.apkg` Anki export; otherwise flashcards download as CSV |
 | `LOCAL_CLEANUP_URL` | optional | OpenAI-compatible endpoint of a local llama.cpp server running the tiny Gemma-3-270M Burmese cleanup model (`saturngod/gemma-3-270m-burmese-fix-GGUF`). Runs before the big-LLM cleanup with strict timestamp/digit/loop guards and safe fallback (`LOCAL_CLEANUP_MODEL`, `LOCAL_CLEANUP_ONLY=1`, …) |
 | `UI_PATH` | optional | where the web UI lives (defaults to `app/live_test/index.html`; the Docker image sets `/app/ui/index.html`) |
-| `DATA_DIR` | local dev only | where the SQLite fallback `athan.db` lives |
+| `DATA_DIR` | local dev only | where the SQLite fallback `hmatsu.db` lives (a legacy `athan.db` is adopted if present) |
 | `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` | optional | AI structuring of notes (any OpenAI-compatible API). This project's preset: OpenRouter free — `LLM_BASE_URL=https://openrouter.ai/api/v1`, `LLM_MODEL=openrouter/free` (or pin e.g. `google/gemma-4-31b-it:free`). Long transcripts are chunked + consolidated. Without a key, a basic extractive fallback is used. Note free endpoints may log prompts |
 | `TRANSCRIPT_CLEANUP=1` / `TRANSCRIPT_CLEANUP_MAX_CHARS` | optional, on by default with an LLM key | correct ASR errors with the LLM before structuring; original transcript preserved; long transcripts skip cleanup unless the cap is raised |
 | `LLM_CONCURRENCY` / `LLM_PROVIDER_SORT` | optional | chunk LLM calls run in parallel (default 3, max 6) — set `LLM_PROVIDER_SORT=throughput` on OpenRouter to route to the fastest provider instead of the slow free pool. Structuring is single-pass up to 50k chars; longer transcripts chunk + consolidate. Per-phase timings are printed to the server log |

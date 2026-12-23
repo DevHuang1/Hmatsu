@@ -1,6 +1,6 @@
-# Athan ASR service: llama.cpp server running the Raj-1.7B GGUF on CPU.
-# Reaches the Athan server over Railway's private network; no public domain
-# needed. The Athan server proxies POST /transcribe here.
+# Hmatsu ASR service: llama.cpp server running the Raj-1.7B GGUF on CPU.
+# Reaches the Hmatsu server over Railway's private network; no public domain
+# needed. The Hmatsu server proxies POST /transcribe here.
 FROM ubuntu:24.04
 
 RUN apt-get update && apt-get install -y --no-install-recommends \

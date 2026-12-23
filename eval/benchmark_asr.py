@@ -1,4 +1,4 @@
-"""ASR evaluation harness for Athan.
+"""ASR evaluation harness for Hmatsu.
 
 Scores ASR model variants on the same Burmese/English audio with
 character/word error rates, real-time factor and silence-hallucination
@@ -17,8 +17,8 @@ Examples (run from the repository root)::
     python -m eval.benchmark_asr --manifest eval.jsonl --backend http \
         --asr-url http://127.0.0.1:8080 --out results.md --label Raj-1.7B-GGUF
 
-    python -m eval.benchmark_asr --manifest eval.jsonl --backend athan \
-        --athan-url https://example.up.railway.app --token "$ATHAN_API_TOKEN"
+    python -m eval.benchmark_asr --manifest eval.jsonl --backend hmatsu \
+        --hmatsu-url https://example.up.railway.app --token "$HMATSU_API_TOKEN"
 
     python -m eval.benchmark_asr --fleurs my_mm --limit 50 --out results.md
 """
@@ -66,9 +66,9 @@ EXAMPLES = r"""examples:
   python -m eval.benchmark_asr --manifest eval.jsonl --backend http \
       --asr-url http://127.0.0.1:8080 --out results.md --label Raj-1.7B-GGUF
 
-  # Athan server (its /transcribe endpoint, optional bearer token)
-  python -m eval.benchmark_asr --manifest eval.jsonl --backend athan \
-      --athan-url https://example.up.railway.app --token "$ATHAN_API_TOKEN"
+  # Hmatsu server (its /transcribe endpoint, optional bearer token)
+  python -m eval.benchmark_asr --manifest eval.jsonl --backend hmatsu \
+      --hmatsu-url https://example.up.railway.app --token "$HMATSU_API_TOKEN"
 
   # FLEURS Burmese test split (needs the optional datasets package)
   python -m eval.benchmark_asr --fleurs my_mm --limit 50 --out results.md
@@ -113,7 +113,7 @@ def normalize_text(text: str, lowercase: bool = True) -> str:
 
 
 # Myanmar combining marks that extend the preceding base letter. This is the
-# grapheme-ish approximation Athan uses for CER -- not a full Unicode
+# grapheme-ish approximation Hmatsu uses for CER -- not a full Unicode
 # grapheme-cluster implementation (See: UAX #29).
 MYANMAR_MARK_RANGES = (
     (0x102B, 0x103E),
@@ -512,14 +512,14 @@ def asr_endpoint(base_url: str) -> str:
 
 
 def athan_endpoint(base_url: str) -> str:
-    """Full /transcribe URL from an Athan server URL (idempotent)."""
+    """Full /transcribe URL from an Hmatsu server URL (idempotent)."""
     base = base_url.rstrip("/")
     return base if base.endswith("/transcribe") else base + "/transcribe"
 
 
 def multipart_wav(wav_bytes: bytes, filename: str = "audio.wav") -> Tuple[bytes, str]:
     """OpenAI-style multipart body for /v1/audio/transcriptions (file + model)."""
-    boundary = "----athan-eval" + uuid.uuid4().hex
+    boundary = "----hmatsu-eval" + uuid.uuid4().hex
     safe_name = Path(filename).name or "audio.wav"
     head = (
         f"--{boundary}\r\n"
@@ -684,10 +684,10 @@ class HTTPAsrBackend(Backend):
         self._client.close()
 
 
-class AthanBackend(Backend):
-    """An Athan server's raw-WAV POST /transcribe endpoint."""
+class HmatsuBackend(Backend):
+    """An Hmatsu server's raw-WAV POST /transcribe endpoint."""
 
-    name = "athan"
+    name = "hmatsu"
 
     def __init__(self, athan_url: str, token: Optional[str] = None, timeout: float = 600.0):
         headers = {"Content-Type": "audio/wav"}
@@ -700,7 +700,7 @@ class AthanBackend(Backend):
         raw = self._client.post(Path(wav_path).read_bytes())
         data = json.loads(raw.decode("utf-8"))
         if not isinstance(data, dict):
-            raise ValueError("Athan /transcribe response is not a JSON object")
+            raise ValueError("Hmatsu /transcribe response is not a JSON object")
         if data.get("error"):
             raise RuntimeError(str(data["error"]))
         return (data.get("text") or "").strip(), data.get("language")
@@ -718,10 +718,10 @@ def make_backend(args: argparse.Namespace) -> Backend:
         if not args.asr_url:
             raise SystemExit("--backend http needs --asr-url (e.g. http://127.0.0.1:8080)")
         return HTTPAsrBackend(args.asr_url, timeout=args.timeout)
-    if args.backend == "athan":
+    if args.backend in ("hmatsu", "athan"):
         if not args.athan_url:
-            raise SystemExit("--backend athan needs --athan-url")
-        return AthanBackend(args.athan_url, token=args.token, timeout=args.timeout)
+            raise SystemExit("--backend hmatsu needs --hmatsu-url")
+        return HmatsuBackend(args.athan_url, token=args.token, timeout=args.timeout)
     raise SystemExit(f"unknown backend: {args.backend!r}")
 
 
@@ -1155,7 +1155,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="FLEURS split for --fleurs (default: test)",
     )
     parser.add_argument(
-        "--backend", choices=("mlx", "http", "athan"), default="mlx",
+        "--backend", choices=("mlx", "http", "hmatsu", "athan"), default="mlx",
         help="ASR backend (default: mlx)",
     )
     parser.add_argument(
@@ -1167,12 +1167,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="llama.cpp/OpenAI-compatible ASR base URL for --backend http",
     )
     parser.add_argument(
-        "--athan-url", metavar="URL",
-        help="Athan server URL for --backend athan",
+        "--hmatsu-url", "--athan-url", metavar="URL", dest="athan_url",
+        help="Hmatsu server URL for --backend hmatsu (--athan-url is a legacy alias)",
     )
     parser.add_argument(
         "--token", metavar="TOKEN",
-        help="bearer token for --backend athan",
+        help="bearer token for --backend hmatsu/athan",
     )
     parser.add_argument(
         "--limit", type=int, metavar="N",

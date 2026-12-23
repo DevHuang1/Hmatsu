@@ -1,1 +1,1 @@
-"""Evaluation tooling for Athan (ASR benchmarks)."""
+"""Evaluation tooling for Hmatsu (ASR benchmarks)."""

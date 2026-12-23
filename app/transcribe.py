@@ -1,7 +1,7 @@
 """Transcribe a session's WAV segments (or a single WAV file) with local Raj MLX.
 
 Optional speaker diarization (see app/diarize.py) is off by default: set
-ATHAN_DIARIZE=1, HF_TOKEN and install pyannote.audio to label each segment
+HMATSU_DIARIZE=1 (legacy ATHAN_DIARIZE=1 also works), HF_TOKEN and install pyannote.audio to label each segment
 with its dominant speaker.
 """
 import json
@@ -112,7 +112,7 @@ def transcribe_files(model_dir: Path, files, out_dir: Path) -> dict:
         raise SystemExit(
             "Local transcription needs Apple Silicon macOS (the MLX runtime "
             "mlx_qwen3_asr is Apple-only).\n"
-            "On Windows, open the hosted Athan/Hmatsu web app in a browser "
+            "On Windows, open the hosted Hmatsu web app in a browser "
             "(cloud mode) instead — no local install is needed."
         ) from exc
 

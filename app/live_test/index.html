@@ -4163,6 +4163,12 @@ initLocalSave();
   });
 })();
 
+// Load groups/history in parallel with the health check (both self-gate
+// on a saved URL/token); the health handler calls them again once hosted
+// mode is known, since serverUrl() needs it for same-origin.
+loadGroups();
+loadHistory();
+
 // Show whether the local model server or hosted Hmatsu server is reachable.
 fetch("/health").then((r) => r.json()).then((h) => {
   if (!h.ok) {

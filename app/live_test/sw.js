@@ -1,11 +1,10 @@
 /* Hmatsu service worker: caches the app shell so the UI still opens when the
  * network is down. API calls and audio uploads are never cached. Bump
  * VERSION when the shell changes; old caches are deleted on activate. */
-const VERSION = "hmatsu-shell-v3";
+const VERSION = "hmatsu-shell-v4";
 const SHELL_CACHE = VERSION;
 
 const SHELL_URLS = [
-  "/",
   "/index.html",
   "/manifest.webmanifest",
   "/icon.svg",

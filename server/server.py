@@ -2889,9 +2889,9 @@ class _Server(ThreadingHTTPServer):
 
 
 # Static UI assets are read and gzipped once per file version instead of on
-# every request. index.html is ~140 KB uncompressed (~35 KB gzipped): it is
-# served no-store, so a phone on campus Wi-Fi re-fetches the whole shell on
-# each load. Cache keyed by path+mtime+size so edits/restarts pick up changes.
+# every request. The shell is served no-cache with an ETag, so repeat loads
+# revalidate with If-None-Match and get a bodyless 304 when unchanged.
+# Cache keyed by path+mtime+size so edits/restarts pick up changes.
 _STATIC_CACHE = {}
 _STATIC_CACHE_LOCK = threading.Lock()
 _GZIP_MIN_BYTES = 1024
@@ -2930,11 +2930,13 @@ def _accepts_gzip(header):
 
 
 def _static_asset_bytes(asset):
-    """Return (identity_bytes, gzip_bytes) cached by path+mtime+size."""
+    """Return (identity_bytes, gzip_bytes, etag) cached by path+mtime+size."""
     key = None
+    etag = None
     try:
         st = asset.stat()
         key = (str(asset), st.st_mtime_ns, st.st_size)
+        etag = f'"{st.st_size:x}-{st.st_mtime_ns:x}"'
     except OSError:
         pass
     if key is not None:
@@ -2943,7 +2945,9 @@ def _static_asset_bytes(asset):
         if cached is not None:
             return cached
     data = asset.read_bytes()
-    entry = (data, gzip.compress(data, compresslevel=6, mtime=0))
+    if etag is None:
+        etag = '"' + hashlib.sha256(data).hexdigest()[:32] + '"'
+    entry = (data, gzip.compress(data, compresslevel=6, mtime=0), etag)
     if key is not None:
         with _STATIC_CACHE_LOCK:
             # Drop superseded versions of the same file so the cache is bounded.
@@ -2990,12 +2994,18 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(body)
+        if self.command != "HEAD":
+            self.wfile.write(body)
 
     def do_OPTIONS(self):
         self.send_response(204)
         self._cors()
         self.end_headers()
+
+    def do_HEAD(self):
+        # Same headers (incl. Content-Length) as GET, no body: every
+        # wfile.write below is skipped when command == "HEAD".
+        self.do_GET()
 
     def _authorized(self):
         token = os.environ.get("API_TOKEN")
@@ -3063,8 +3073,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             ui_dir = UI_PATH.parent
             assets = {
-                "/": (UI_PATH, "text/html; charset=utf-8", "no-store"),
-                "/index.html": (UI_PATH, "text/html; charset=utf-8", "no-store"),
+                "/": (UI_PATH, "text/html; charset=utf-8", "no-cache"),
+                "/index.html": (UI_PATH, "text/html; charset=utf-8", "no-cache"),
                 "/manifest.webmanifest": (
                     ui_dir / "manifest.webmanifest",
                     "application/manifest+json; charset=utf-8", "public, max-age=86400"),
@@ -3078,10 +3088,22 @@ class Handler(BaseHTTPRequestHandler):
             if not asset.is_file():
                 self._json({"error": "UI not found", "expected": str(asset)}, 404)
                 return
-            data, gz = _static_asset_bytes(asset)
+            data, gz, etag = _static_asset_bytes(asset)
+            inm = {part.strip().removeprefix("W/").strip()
+                   for part in (self.headers.get("If-None-Match") or "").split(",")
+                   if part.strip()}
+            if etag in inm or "*" in inm:
+                self.send_response(304)
+                self.send_header("ETag", etag)
+                self.send_header("Cache-Control", cache_control)
+                self.send_header("Vary", "Accept-Encoding")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
             use_gzip = _accepts_gzip(self.headers.get("Accept-Encoding"))
             payload = gz if use_gzip else data
             self.send_response(200)
+            self.send_header("ETag", etag)
             self.send_header("Cache-Control", cache_control)
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("X-Frame-Options", "DENY")
@@ -3099,7 +3121,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Content-Encoding", "gzip")
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
-            self.wfile.write(payload)
+            if self.command != "HEAD":
+                self.wfile.write(payload)
         elif parts and parts[0] == "api" and not self._authorized():
             # Transcripts are personal data: /api/* GETs need the token too.
             self._send_unauthorized()
@@ -3176,7 +3199,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Content-Encoding", "gzip")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-            self.wfile.write(body)
+            if self.command != "HEAD":
+                self.wfile.write(body)
         elif len(parts) == 4 and parts[:2] == ["api", "sessions"] and \
                 parts[3].split("?", 1)[0] in ("study", "mindmap", "anki"):
             # Study pack for one session: JSON pack, Mermaid mind map, or the
@@ -3232,7 +3256,8 @@ class Handler(BaseHTTPRequestHandler):
                              f'attachment; filename="{filename}"')
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-            self.wfile.write(body)
+            if self.command != "HEAD":
+                self.wfile.write(body)
         else:
             self._json({"error": "not found"}, 404)
 
@@ -3425,7 +3450,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(audio)))
             self.end_headers()
-            self.wfile.write(audio)
+            if self.command != "HEAD":
+                self.wfile.write(audio)
         elif self.path == "/api/ocr":
             # Optional OCR proxy: JSON in, the OCR service's JSON out.
             if self._limited("ocr", 30, 60):

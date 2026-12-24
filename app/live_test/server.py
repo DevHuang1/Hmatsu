@@ -74,7 +74,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(body)
+        if self.command != "HEAD":
+            self.wfile.write(body)
 
     def _client_ip(self):
         xff = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
@@ -113,8 +114,8 @@ class Handler(BaseHTTPRequestHandler):
 
     # Static UI files served from HERE: path -> (name, content type, cache).
     _STATIC = {
-        "/": ("index.html", "text/html; charset=utf-8", "no-store"),
-        "/index.html": ("index.html", "text/html; charset=utf-8", "no-store"),
+        "/": ("index.html", "text/html; charset=utf-8", "no-cache"),
+        "/index.html": ("index.html", "text/html; charset=utf-8", "no-cache"),
         "/manifest.webmanifest": ("manifest.webmanifest",
                                   "application/manifest+json; charset=utf-8",
                                   "public, max-age=86400"),
@@ -130,10 +131,23 @@ class Handler(BaseHTTPRequestHandler):
         name, content_type, cache = self._STATIC[path]
         try:
             data = (HERE / name).read_bytes()
+            st = (HERE / name).stat()
+            etag = f'"{st.st_size:x}-{st.st_mtime_ns:x}"'
         except OSError:
             self._json({"error": "not found", "expected": name}, 404)
             return
+        inm = {part.strip().removeprefix("W/").strip()
+               for part in (self.headers.get("If-None-Match") or "").split(",")
+               if part.strip()}
+        if etag in inm or "*" in inm:
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", cache)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         self.send_response(200)
+        self.send_header("ETag", etag)
         self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
@@ -142,7 +156,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
-        self.wfile.write(data)
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
+    def do_HEAD(self):
+        self.do_GET()
 
     def do_GET(self):
         path = self.path.split("?", 1)[0]

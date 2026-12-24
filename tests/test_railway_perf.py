@@ -129,7 +129,8 @@ class GzipAndKeepaliveTests(unittest.TestCase):
         self.assertLess(len(body), len(index_bytes) // 2)
         self.assertEqual(gzip.decompress(body), index_bytes)
         # Security headers still present on the compressed response.
-        self.assertEqual(headers.get("Cache-Control"), "no-store")
+        self.assertEqual(headers.get("Cache-Control"), "no-cache")
+        self.assertTrue(headers.get("ETag"))
         self.assertIn("default-src 'self'", headers.get("Content-Security-Policy") or "")
 
     def test_index_identity_without_gzip_header(self):

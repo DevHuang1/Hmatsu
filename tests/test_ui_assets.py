@@ -109,7 +109,7 @@ class MainServerUITests(unittest.TestCase):
         status, headers, body = http_get(self.base, "/")
         self.assertEqual(status, 200)
         self.assertIn("text/html", headers.get("Content-Type"))
-        self.assertEqual(headers.get("Cache-Control"), "no-store")
+        self.assertEqual(headers.get("Cache-Control"), "no-cache")
         self.assertEqual(headers.get("X-Content-Type-Options"), "nosniff")
         self.assertEqual(headers.get("X-Frame-Options"), "DENY")
         csp = headers.get("Content-Security-Policy") or ""
@@ -272,7 +272,7 @@ class LiveServerStaticTests(unittest.TestCase):
     def test_index_csp_allows_worker_and_manifest(self):
         status, headers, body = http_get(self.base, "/")
         self.assertEqual(status, 200)
-        self.assertEqual(headers.get("Cache-Control"), "no-store")
+        self.assertEqual(headers.get("Cache-Control"), "no-cache")
         csp = headers.get("Content-Security-Policy") or ""
         self.assertIn("worker-src 'self'", csp)
         self.assertIn("manifest-src 'self'", csp)

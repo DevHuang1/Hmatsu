@@ -1,0 +1,12 @@
+.git
+.venv
+__pycache__
+*.pyc
+.DS_Store
+model
+docs
+data
+server/data
+*.db
+.env
+node_modules

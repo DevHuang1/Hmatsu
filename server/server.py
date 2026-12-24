@@ -131,6 +131,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_sessions_fingerprint
     ON sessions(fingerprint) WHERE fingerprint IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_sessions_client_id
     ON sessions(client_session_id) WHERE client_session_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_sessions_created_at
+    ON sessions(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_sessions_status
+    ON sessions(status);
 """
 
 
@@ -441,6 +445,10 @@ def db():
     conn = sqlite3.connect(DB_PATH, timeout=30)
     conn.row_factory = sqlite3.Row
     try:
+        conn.execute("PRAGMA journal_mode=WAL")
+    except Exception:
+        pass
+    try:
         _ensure_db_schema(conn)
     except Exception:
         conn.close()
@@ -683,6 +691,19 @@ def _provider_pref(payload):
         payload["provider"] = {"sort": sort}
 
 
+def _log_llm_usage(model, resp):
+    """Print provider-reported token usage (cost visibility; never raises)."""
+    try:
+        u = (resp or {}).get("usage") or {}
+        if u:
+            print(f"llm usage model={model} "
+                  f"prompt={u.get('prompt_tokens') or u.get('input_tokens') or 0} "
+                  f"completion={u.get('completion_tokens') or u.get('output_tokens') or 0}",
+                  flush=True)
+    except Exception:
+        pass
+
+
 def _llm_chat(system, user, api_key, base, model):
     payload = {
         "model": model,
@@ -696,6 +717,7 @@ def _llm_chat(system, user, api_key, base, model):
     resp = http_json(f"{base}/chat/completions", payload,
                      {"Authorization": f"Bearer {api_key}"}, timeout=_llm_timeout(),
                      retries=int(os.environ.get("LLM_MAX_RETRIES") or 4))
+    _log_llm_usage(model, resp)
     content = resp["choices"][0]["message"]["content"]
     start, end = content.find("{"), content.rfind("}")
     if start < 0 or end < 0:
@@ -1345,6 +1367,7 @@ def _llm_text(system, user, api_key, base, model):
     resp = http_json(f"{base}/chat/completions", payload,
                      {"Authorization": f"Bearer {api_key}"}, timeout=_llm_timeout(),
                      retries=int(os.environ.get("LLM_MAX_RETRIES") or 4))
+    _log_llm_usage(model, resp)
     text = (resp["choices"][0]["message"]["content"] or "").strip()
     # Some models wrap plain output in a markdown code fence.
     lines = text.splitlines()
@@ -2834,11 +2857,13 @@ def _chat_sessions(session_id=None):
     conn = db()
     try:
         if session_id:
-            rows = conn.execute("SELECT * FROM sessions WHERE id=?",
-                                (session_id,)).fetchall()
+            rows = conn.execute(
+                "SELECT id,title,subject,transcript_text,structured_json "
+                "FROM sessions WHERE id=?", (session_id,)).fetchall()
         else:
             rows = conn.execute(
-                "SELECT * FROM sessions ORDER BY created_at DESC LIMIT ?",
+                "SELECT id,title,subject,transcript_text,structured_json "
+                "FROM sessions ORDER BY created_at DESC LIMIT ?",
                 (CHAT_SESSION_LIMIT,)).fetchall()
     finally:
         conn.close()
@@ -2957,6 +2982,38 @@ def _static_asset_bytes(asset):
     return entry
 
 
+_DEEP_HEALTH_CACHE = {"ts": 0.0, "result": None}
+
+
+def _deep_health():
+    """Cached DB + ASR reachability for /health?deep=1 (shallow /health
+    stays env-only so Railway healthchecks never depend on downstreams)."""
+    now = time.time()
+    cached = _DEEP_HEALTH_CACHE.get("result")
+    if cached is not None and now - _DEEP_HEALTH_CACHE["ts"] < 10:
+        return cached
+    result = {"db": False, "asr": False}
+    try:
+        conn = db()
+        try:
+            conn.execute("SELECT 1").fetchone()
+            result["db"] = True
+        finally:
+            conn.close()
+    except Exception:
+        pass
+    asr = (os.environ.get("ASR_URL") or "").rstrip("/")
+    if asr:
+        try:
+            with urllib.request.urlopen(asr + "/health", timeout=2) as resp:
+                result["asr"] = 200 <= resp.status < 400
+        except Exception:
+            pass
+    _DEEP_HEALTH_CACHE["ts"] = now
+    _DEEP_HEALTH_CACHE["result"] = result
+    return result
+
+
 class Handler(BaseHTTPRequestHandler):
     # HTTP/1.1 keepalive: every response below sets Content-Length, so
     # connections can be reused (status polls, page, healthchecks) instead
@@ -3016,6 +3073,13 @@ class Handler(BaseHTTPRequestHandler):
         return hmac.compare_digest(given, token) or \
             hmac.compare_digest(auth, f"Bearer {token}")
 
+    def _content_length(self):
+        """Parsed Content-Length, or -1 when malformed (callers 4xx)."""
+        try:
+            return int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return -1
+
     def _client_ip(self):
         xff = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
         return xff or (self.client_address[0] if self.client_address else "?")
@@ -3049,17 +3113,21 @@ class Handler(BaseHTTPRequestHandler):
         return False
 
     def do_GET(self):
-        parts = [p for p in self.path.split("/") if p]
-        if self.path == "/health":
-            self._json({"ok": True, "service": "Hmatsu server",
-                        "storage": "postgres" if using_postgres() else "sqlite",
-                        "llm": bool(os.environ.get("LLM_API_KEY") or os.environ.get("OPENAI_API_KEY")),
-                        "notion": bool(os.environ.get("NOTION_TOKEN")),
-                        "telegram": bool(os.environ.get("TELEGRAM_BOT_TOKEN")),
-                        "asr": bool(os.environ.get("ASR_URL")),
-                        "tts": bool(os.environ.get("TTS_URL")),
-                        "ocr": bool(os.environ.get("OCR_URL")),
-                        "auth_required": bool(os.environ.get("API_TOKEN"))})
+        parts = [p for p in self.path.split("?", 1)[0].split("/") if p]
+        if self.path.split("?", 1)[0] == "/health":
+            health = {"ok": True, "service": "Hmatsu server",
+                      "storage": "postgres" if using_postgres() else "sqlite",
+                      "llm": bool(os.environ.get("LLM_API_KEY") or os.environ.get("OPENAI_API_KEY")),
+                      "notion": bool(os.environ.get("NOTION_TOKEN")),
+                      "telegram": bool(os.environ.get("TELEGRAM_BOT_TOKEN")),
+                      "asr": bool(os.environ.get("ASR_URL")),
+                      "tts": bool(os.environ.get("TTS_URL")),
+                      "ocr": bool(os.environ.get("OCR_URL")),
+                      "auth_required": bool(os.environ.get("API_TOKEN"))}
+            if urllib.parse.parse_qs(
+                    urllib.parse.urlsplit(self.path).query).get("deep") == ["1"]:
+                health["deep"] = _deep_health()
+            self._json(health)
         elif self.path.split("?", 1)[0] in (
                 "/", "/index.html", "/manifest.webmanifest", "/sw.js",
                 "/recorder-worklet.js", "/icon.svg", "/favicon.ico"):
@@ -3142,9 +3210,16 @@ class Handler(BaseHTTPRequestHandler):
         elif parts == ["api", "sessions"]:
             conn = db()
             try:
+                _limit_q = urllib.parse.parse_qs(
+                    urllib.parse.urlsplit(self.path).query).get("limit") or ["100"]
+                try:
+                    _limit = max(1, min(500, int(_limit_q[0])))
+                except (TypeError, ValueError):
+                    _limit = 100
                 rows = conn.execute(
                     "SELECT id,title,subject,class_group,started_at,duration_sec,status,"
-                    "notion_url,telegram_sent,recorder,created_at FROM sessions ORDER BY created_at DESC LIMIT 100"
+                    "notion_url,telegram_sent,recorder,created_at "
+                    "FROM sessions ORDER BY created_at DESC LIMIT ?", (_limit,)
                 ).fetchall()
                 self._json({"sessions": [dict(r) for r in rows]})
             finally:
@@ -3209,7 +3284,9 @@ class Handler(BaseHTTPRequestHandler):
             sid = parts[2]
             conn = db()
             try:
-                row = conn.execute("SELECT * FROM sessions WHERE id=?", (sid,)).fetchone()
+                row = conn.execute(
+                    "SELECT structured_json,title FROM sessions WHERE id=?",
+                    (sid,)).fetchone()
             finally:
                 conn.close()
             if row is None:
@@ -3262,7 +3339,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": "not found"}, 404)
 
     def _handle_transcribe(self):
-        length = int(self.headers.get("Content-Length") or 0)
+        length = self._content_length()
         if length <= 0 or length > 50 * 1024 * 1024:
             self.close_connection = True  # body unread; see _send_unauthorized
             self._json({"error": f"bad upload size: {length}"}, 400, {"Connection": "close"})
@@ -3277,7 +3354,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": str(e)}, 502)
 
     def _handle_structure(self):
-        length = int(self.headers.get("Content-Length") or 0)
+        length = self._content_length()
         if length <= 0 or length > 5 * 1024 * 1024:
             self.close_connection = True  # body unread; see _send_unauthorized
             self._json({"error": f"bad payload size: {length}"}, 400, {"Connection": "close"})
@@ -3305,7 +3382,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _handle_chat(self):
         """Answer a question over stored sessions (BM25 hits + grounded LLM)."""
-        length = int(self.headers.get("Content-Length") or 0)
+        length = self._content_length()
         if length <= 0 or length > 1024 * 1024:
             self.close_connection = True  # body unread; see _send_unauthorized
             self._json({"error": f"bad payload size: {length}"}, 400,
@@ -3349,7 +3426,7 @@ class Handler(BaseHTTPRequestHandler):
         API_TOKEN (Telegram cannot send our bearer token)."""
         if self._limited("telegram-update", 300, 60):
             return
-        length = int(self.headers.get("Content-Length") or 0)
+        length = self._content_length()
         if length <= 0 or length > 1024 * 1024:
             self.close_connection = True  # body unread; see _send_unauthorized
             self._json({"error": f"bad payload size: {length}"}, 400, {"Connection": "close"})
@@ -3395,7 +3472,12 @@ class Handler(BaseHTTPRequestHandler):
         if not self._require_auth():
             return
         parts = [p for p in self.path.split("/") if p]
-        length = int(self.headers.get("Content-Length") or 0)
+        length = self._content_length()
+        if length < 0 or length > 32 * 1024 * 1024:
+            self.close_connection = True  # body unread; see _send_unauthorized
+            self._json({"error": f"bad payload size: {length}"}, 413,
+                       {"Connection": "close"})
+            return
         raw = self.rfile.read(length) if length else b"{}"
         try:
             payload = json.loads(raw.decode("utf-8")) if raw else {}
